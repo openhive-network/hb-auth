@@ -68,6 +68,10 @@ test.describe("HB Auth Online Client base tests", () => {
     digest: string,
     wifKey: string,
   ): Promise<void> {
+    // A test's page.evaluate may return an error message instead of a
+    // signature; fail here with that message rather than in hex parsing.
+    expect(signature).toMatch(/^[0-9a-f]{130}$/i);
+
     const { signer, expected } = await page.evaluate(
       async ({ signature, digest, wifKey }) => {
         const hiveChain = await chain;

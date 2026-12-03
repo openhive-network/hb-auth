@@ -38,22 +38,16 @@ const user = {
     {
       digest:
         "390f34297cfcb8fa4b37353431ecbab05b8dc0c9c15fb9ca1a3d510c52177542",
-      signed:
-        "20a11af04841840e5bc3ddc6a451ab9bb2f3e5351615178acb127b176dc254886b353912011da4e612671cc18e9b126ae22bc662938e3f8b218ad65fb89d14e3c9",
     },
     // active
     {
       digest:
         "390f34297cfcb8fa4b37353431ecbab05b8dc0c9c15fb9ca1a3d510c52177542",
-      signed:
-        "1f84b40a46ff3e5babb4271095345ae242bd52f45f17d54321ac48c29d84b15c257f2625e21c7efb865d07030ec90c9a3ecb26cd0071d0096bf8f2b23b26e38477",
     },
     // other authority
     {
       digest:
         "390f34297cfcb8fa4b37353431ecbab05b8dc0c9c15fb9ca1a3d510c52177542",
-      signed:
-        "20a6ac2652500705787e33a166d5383440e7e48c733a2d1af80754fdf043e1b5a45fe7b7d665af307a352b9d2713331aba5a3a99a625e3c63c9279245447c90fd4",
     },
   ],
 };
@@ -67,6 +61,25 @@ test.describe("HB Auth Online Client base tests", () => {
     await page.goto(`http://localhost:8080/src/__tests__/assets/online.html`, {
       waitUntil: "load",
     });
+  }
+
+  async function expectSignedBy(
+    signature: string,
+    digest: string,
+    wifKey: string,
+  ): Promise<void> {
+    const { signer, expected } = await page.evaluate(
+      async ({ signature, digest, wifKey }) => {
+        const hiveChain = await chain;
+        return {
+          signer: hiveChain.getPublicKeyFromSignature(digest, signature),
+          expected: hiveChain.calculatePublicKey(wifKey),
+        };
+      },
+      { signature, digest, wifKey },
+    );
+
+    expect(signer).toBe(expected);
   }
 
   test.beforeAll(async () => {
@@ -379,7 +392,7 @@ test.describe("HB Auth Online Client base tests", () => {
       user,
     );
 
-    expect(signed1).toBe(user.txs[0].signed);
+    await expectSignedBy(signed1, user.txs[0].digest, user.keys[0].private);
 
     const signed2 = await page.evaluate(
       async ({ username, password, keys, txs }) => {
@@ -393,7 +406,7 @@ test.describe("HB Auth Online Client base tests", () => {
       user,
     );
 
-    expect(signed2).toBe(user.txs[1].signed);
+    await expectSignedBy(signed2, user.txs[1].digest, user.keys[1].private);
   });
 
   test("Should user get error when trying to sign with not authorized key", async ({
@@ -515,7 +528,7 @@ test.describe("HB Auth Online Client base tests", () => {
       user,
     );
 
-    expect(signed).toBe(user.txs[2].signed);
+    await expectSignedBy(signed, user.txs[2].digest, user.keys[2].private);
   });
 
   test("Should user able to import key after login or unlock", async ({
@@ -553,7 +566,11 @@ test.describe("HB Auth Online Client base tests", () => {
       user,
     );
 
-    expect(singnedWithNewKey).toBe(user.txs[1].signed);
+    await expectSignedBy(
+      singnedWithNewKey,
+      user.txs[1].digest,
+      user.keys[1].private,
+    );
   });
 
   test("Should user able to lock/unlock wallet during user's session time", async () => {
@@ -650,7 +667,7 @@ test.describe("HB Auth Online Client base tests", () => {
       return signed;
     }, user);
 
-    expect(signed).toBe(user.txs[0].signed);
+    await expectSignedBy(signed, user.txs[0].digest, user.keys[0].private);
   });
 
   test("Should allow singleSign with unregistered key type", async ({
@@ -686,7 +703,7 @@ test.describe("HB Auth Online Client base tests", () => {
       return signed;
     }, user);
 
-    expect(signed).toBe(user.txs[1].signed);
+    await expectSignedBy(signed, user.txs[1].digest, user.keys[1].private);
   });
 
   test("Should allow different users to authenticate simultaneously", async () => {

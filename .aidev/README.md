@@ -20,7 +20,7 @@ one case per test, in `playwright-junit.xml` beside it.
 | `dist-exports` | (after `build`) the files package.json `exports`/`types` name exist in `dist/` |
 | `signers-typecheck` | (after `build`) `tsc --noEmit` for `packages/signers-hb-auth`, which imports the built `dist/hb-auth.d.ts` |
 | `offline` | the Playwright suite's "HB Auth Offline Client" tests in headless Chromium against `dist/` (79 tests, 2 skipped in the source); builds first when `dist/` is missing |
-| `docs` | `scripts/generate_api_docs.sh` (typedoc, CI's `generate_docs` job) into the suite's directory |
+| `docs` | TypeDoc HTML through the submodule's `scripts/github-pages/generate_html_docs.sh` (CI's `generate_html_docs` job) into the suite's directory |
 
 | Slot | Steps |
 |---|---|
@@ -37,7 +37,7 @@ Not run by any slot:
   secrets.
 - **Coverage.** There's no coverage tooling, so `coverage` runs the same tests as
   `baseline`.
-- **The npm package and wiki publishing** that CI does (`deploy_*`, `push_to_wiki`).
+- **The npm package and GitLab Pages docs publishing** that CI does (`deploy_*`, `release_docs`).
   AIDEV doesn't publish this package.
 
 ## The test runtime image (`runtime/`)

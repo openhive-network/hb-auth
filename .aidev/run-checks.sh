@@ -15,8 +15,9 @@
 #              junit case in $out/playwright-junit.xml. Runs `build` first when
 #              dist/ is missing. The online half needs the live Hive API and the
 #              CI_TEST_USER* secrets, so it isn't run here (see .aidev/README.md).
-#   docs       the API docs CI's generate_docs job publishes to the wiki
-#              (scripts/generate_api_docs.sh: typedoc + markdown plugins), into
+#   docs       the TypeDoc HTML CI's generate_html_docs job builds for the
+#              GitLab Pages release docs (the common-ci-configuration
+#              submodule's scripts/github-pages/generate_html_docs.sh), into
 #              $out/docs
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -98,8 +99,11 @@ for s in "$@"; do
             if [ "$built" -eq 0 ] && [ ! -f dist/hb-auth.js ]; then build; built=1; fi
             (unset CI; step offline offline_tests) || status=1
             ;;
-        docs) step docs scripts/generate_api_docs.sh https://gitlab.syncad.com/hive/hb-auth \
-                "${AIDEV_COMMIT_SHA:-develop}" "" "$out/docs" ;;
+        docs) step docs common-ci-configuration/scripts/github-pages/generate_html_docs.sh \
+                --repo-url https://gitlab.syncad.com/hive/hb-auth \
+                --revision "${AIDEV_COMMIT_SHA:-develop}" --output-dir "$out/docs" \
+                --package-version "$(node -p 'require("./package.json").version')" \
+                --package-name @hiveio/hb-auth --entry-point src/index.ts ;;
         *) echo "unknown step: $s" >&2; exit 2 ;;
     esac
 done

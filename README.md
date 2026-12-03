@@ -350,7 +350,7 @@ try {
 
 ## 📖 API Reference
 
-For a detailed API definition, please see our [Wiki](${GEN_DOC_URL}).
+For a detailed API definition, please see our [API documentation](${GEN_DOC_URL}).
 
 ## 🛠️ Development and Testing
 

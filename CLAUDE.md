@@ -123,15 +123,14 @@ pnpm clean
 | Stage | Jobs |
 |-------|------|
 | pre-stage | `lint` |
-| build | `build`, `generate_docs` |
+| build | `build`, `generate_html_docs` |
 | test | `test` (Playwright) |
-| post-test | `push_to_wiki` |
-| deploy | `deploy_dev_package`, `deploy_production_public_npm` |
+| publish | `deploy_dev_package`, `deploy_production_public_npm`, `release_docs` |
 
 **Key details:**
 - Uses shared templates from `common-ci-configuration/` submodule
 - Package placeholders (`$npm_package_version`, `$npm_package_dist_tag`) replaced during build
-- Docs generated with TypeDoc → GitLab Wiki
+- Release docs: TypeDoc HTML → GitLab Pages at `${CI_PAGES_URL}/<tag>/` (`release_docs`, protected tags only)
 - Dev packages: Internal @hiveio registry
 - Production: npmjs.org (on git tags)
 

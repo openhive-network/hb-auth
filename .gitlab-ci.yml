@@ -4,6 +4,7 @@ stages:
   - publish
 
 # Run pipeline for branch pushes and merge requests, but not both for the same commit,
+# and for tags (releases: deploy_production_public_npm, release_docs),
 # except for AIDEV-driven development: ai/<issue>-..., session/<name> and
 # aidev/integration are verified by the suites in .aidev/project.yaml, not by CI.
 # A push to aidev/integration runs no pipeline; one started by hand or through the
@@ -19,6 +20,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
 
 variables:
   GIT_DEPTH: 0
@@ -33,6 +35,7 @@ include:
     file:
       - '/templates/npm_projects.gitlab-ci.yml'
       - '/templates/wasm_build.gitlab-ci.yml'
+      - '/templates/github_pages.gitlab-ci.yml'
 
 default:
   tags:
@@ -44,7 +47,8 @@ lint:
   script:
     - npm run lint -- --max-warnings=0
 
-# Builds and supplements wiki URL so it is available in Wiki and published package README
+# Builds and replaces ${GEN_DOC_URL} in the published package README with the GitLab Pages docs URL
+# (${CI_PAGES_URL}/<tag>/ in tag pipelines, the release list otherwise)
 build:
   stage: build
   extends: .npm_build_template
@@ -69,22 +73,22 @@ build:
         - "${SOURCE_DIR}/built_package_info.env"  # contains path to produced tgz
         - "${SOURCE_DIR}/built_package_version_info.env"  # contains information related to generated package version and git revision
 
-# Generates documentation
-generate_docs:
-  stage: build
-  extends: .npm_based_job_base
+# TypeDoc HTML for the GitLab Pages release docs; runs on protected refs, release tags included.
+# The template finds the GitHub Pages scripts' ref only in an npm-common-config submodule, which
+# this project does not have, so it is named here, matching the include ref.
+generate_html_docs:
+  extends: .generate_html_docs_template
   variables:
-    DIST_DIR: "$CI_PROJECT_DIR/dist"
-  script:
-    - scripts/generate_api_docs.sh "${CI_PROJECT_URL}" "${CI_COMMIT_SHA}"
+    COMMON_CI_GITHUB_PAGES_REF: "develop"
+    PNPM_DIR: "${CI_PROJECT_DIR}"
+    README_PATH: "README.md"
+    TSCONFIG_PATH: "tsconfig.json"
+    ENTRY_POINT: "src/index.ts"
+    PACKAGE_NAME: "@hiveio/hb-auth"
+    REPO_URL: "${CI_PROJECT_URL}"
   needs:
-    - job: build
+    - job: build  # README with the docs URL, and the BUILT_PACKAGE_VERSION dotenv
       artifacts: true
-  artifacts:
-    paths:
-      - "${DIST_DIR}/docs"
-    when: always
-    expire_in: 1 week
 
 test:
   stage: test
@@ -95,20 +99,17 @@ test:
     - job: build
       artifacts: true
 
-push_to_wiki:
-  extends: .npm_push_doc_template
+# Publishes the release's docs at ${CI_PAGES_URL}/<tag>/. Keep the job name: each release restores
+# the earlier releases from this job's artifact in the previous tag. Protected (release) tags only:
+# generate_html_docs does not run for unprotected tags, which would leave its need unresolved.
+release_docs:
+  extends: .npm_release_docs_pages_template
   stage: publish
-  allow_failure: true  # Cleanup step fails due to proxy - see hive/common-ci-configuration issue
-  variables:
-    PACKAGE_TGZ_PATH: "${BUILT_PACKAGE_PATH}"
-    WIKI_PUSH_TOKEN: "$WIKI_PUSH_TOKEN"
-    DIST_DIR: "$CI_PROJECT_DIR/dist"
-
   needs:
-    - job: build
+    - job: generate_html_docs
       artifacts: true
-    - job: generate_docs
-      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
 
 deploy_dev_package:
   stage: publish
@@ -118,7 +119,6 @@ deploy_dev_package:
     NPM_PACKAGE_SCOPE: "@hiveio"
   needs:
     - job: test
-    - job: push_to_wiki
     - job: build
       artifacts: true
 
@@ -131,6 +131,5 @@ deploy_production_public_npm:
   needs:
     - job: deploy_dev_package
     - job: test
-    - job: push_to_wiki
     - job: build
       artifacts: true

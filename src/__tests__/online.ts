@@ -15,6 +15,20 @@ declare const chain: Promise<IHiveChainInterface>;
 
 let browser!: ChromiumBrowser;
 
+// The test account comes from protected CI variables, which unprotected
+// branch and MR pipelines do not receive.
+const accountVariables = [
+  "CI_TEST_USER",
+  "CI_TEST_AUTHORITY_USER",
+  "CI_TEST_USER_WIF_POSTING",
+  "CI_TEST_USER_WIF_ACTIVE",
+  "CI_TEST_AUTHORITY_USER_WIF_POSTING",
+];
+const missingAccountVariables = accountVariables.filter(
+  (name) => (process.env[name] ?? "") === "",
+);
+const isProtectedRef = process.env.CI_COMMIT_REF_PROTECTED === "true";
+
 const user = {
   username: process.env.CI_TEST_USER as string,
   authorityUsername: process.env.CI_TEST_AUTHORITY_USER as string,
@@ -86,7 +100,19 @@ test.describe("HB Auth Online Client base tests", () => {
     expect(signer).toBe(expected);
   }
 
+  test.skip(
+    missingAccountVariables.length > 0 && !isProtectedRef,
+    `Online tests need the test account variables, missing: ${missingAccountVariables.join(", ")} (set them in .env to run locally)`,
+  );
+
   test.beforeAll(async () => {
+    // A release must not go green without having run the online tests.
+    if (missingAccountVariables.length > 0) {
+      throw new Error(
+        `Online tests cannot run on a protected ref, missing test account variables: ${missingAccountVariables.join(", ")}`,
+      );
+    }
+
     browser = await chromium.launch({
       headless: true,
     });
@@ -917,6 +943,7 @@ test.describe("HB Auth Online Client base tests", () => {
   });
 
   test.afterAll(async () => {
-    await browser.close();
+    // Unset when beforeAll stopped on missing test account variables.
+    if (browser !== undefined) await browser.close();
   });
 });
